@@ -141,6 +141,21 @@ Open the local URL shown in the terminal (typically `http://localhost:8501`).
 
 ---
 
+## Deploying to Streamlit Community Cloud
+
+1. Push this repository to GitHub.
+2. Go to [share.streamlit.io](https://share.streamlit.io/) and click **Create app**.
+3. Select the repository (`karthikerrabelli/rag-dataset-chatbot`), branch `main`, and main file path `app.py`.
+4. Under **Advanced settings -> Secrets**, add your server-side key in TOML format:
+   ```toml
+   GROQ_API_KEY = "your_actual_groq_api_key"
+   GROQ_MODEL = "llama-3.1-8b-instant"
+   ```
+   (If omitted, users can still enter their own Groq or Hugging Face API key in the sidebar.)
+5. Click **Deploy**.
+
+---
+
 ## Running Tests & Evaluation
 
 Run unit tests:

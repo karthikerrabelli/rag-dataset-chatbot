@@ -25,6 +25,23 @@ from src.retriever import DEFAULT_SIMILARITY_THRESHOLD, DEFAULT_TOP_K
 load_dotenv()
 
 DEFAULT_DATASET_PATH = Path("data/college_faq.csv")
+PLACEHOLDER_KEYS = {"your_groq_api_key_here", "your_huggingface_token_here"}
+
+
+def get_config_value(name: str, default: str = "") -> str:
+    """Read a setting from environment variables first, then Streamlit secrets."""
+    env_val = os.getenv(name, "").strip()
+    if env_val and env_val not in PLACEHOLDER_KEYS:
+        return env_val
+
+    try:
+        secret_val = str(st.secrets.get(name, "")).strip()
+    except Exception:
+        return default
+
+    if secret_val and secret_val not in PLACEHOLDER_KEYS:
+        return secret_val
+    return default
 
 SAMPLE_QUESTIONS = [
     "What courses are available?",
@@ -203,27 +220,30 @@ def main() -> None:
         provider = st.selectbox("LLM Provider", ["Groq", "Ollama", "Hugging Face"])
 
         api_key_input = ""
+        resolved_secret_key = ""
         if provider == "Groq":
-            model_name = st.selectbox("Groq Model", GROQ_MODELS, index=0)
-            env_key = os.getenv("GROQ_API_KEY", "").strip()
-            has_env_key = bool(env_key and env_key != "your_groq_api_key_here")
-            if has_env_key:
-                st.success("GROQ_API_KEY loaded from environment.")
+            configured_model = get_config_value("GROQ_MODEL")
+            default_idx = GROQ_MODELS.index(configured_model) if configured_model in GROQ_MODELS else 0
+            model_name = st.selectbox("Groq Model", GROQ_MODELS, index=default_idx)
+            resolved_secret_key = get_config_value("GROQ_API_KEY")
+            if resolved_secret_key:
+                st.success("GROQ_API_KEY loaded from server configuration.")
             else:
                 api_key_input = st.text_input(
                     "Groq API Key",
                     type="password",
                     placeholder="gsk_...",
-                    help="Stored only in this browser session. Or set GROQ_API_KEY in .env.",
+                    help="Stored only in this browser session. Or set GROQ_API_KEY in .env / Streamlit Secrets.",
                 )
         elif provider == "Ollama":
             model_name = st.text_input("Ollama Model", value=DEFAULT_OLLAMA_MODEL)
-            st.caption(f"Server: `{os.getenv('OLLAMA_BASE_URL', 'http://localhost:11434')}`")
+            ollama_url = get_config_value("OLLAMA_BASE_URL", "http://localhost:11434")
+            st.caption(f"Server: `{ollama_url}`")
         else:
             model_name = st.text_input("Hugging Face Model", value=DEFAULT_HF_MODEL)
-            env_hf = (os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACEHUB_API_TOKEN", "")).strip()
-            if env_hf:
-                st.success("HF_TOKEN loaded from environment.")
+            resolved_secret_key = get_config_value("HF_TOKEN") or get_config_value("HUGGINGFACEHUB_API_TOKEN")
+            if resolved_secret_key:
+                st.success("HF_TOKEN loaded from server configuration.")
             else:
                 api_key_input = st.text_input(
                     "Hugging Face Token",
@@ -239,7 +259,7 @@ def main() -> None:
     llm_client = LLMClient(
         provider=provider,
         model=model_name,
-        api_key=api_key_input or None,
+        api_key=(api_key_input.strip() or resolved_secret_key or None),
     )
 
     chat_tab, eval_tab = st.tabs(["Chat", "Dataset & Retrieval Inspector"])
